@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>흑백 실시간 투표</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#0a0a0b;--card:#151517;--line:#2c2c30;--ink:#f5f1e6;--muted:#9b978b;--gold:#d4af37;--gold2:#f1d98a;--danger:#e5484d;
+ color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{margin:0}
+body{background:radial-gradient(900px 500px at 50% -10%,#2a2310 0,transparent 60%),var(--bg);color:var(--ink);
+ font-family:"Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;min-height:100%;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 0}
+.display{font-family:"Black Han Sans","Noto Sans KR",sans-serif;letter-spacing:.02em}
+header{text-align:center;padding:10px 0 18px}
+.brand{display:inline-flex;gap:10px;align-items:center;font-size:12px;letter-spacing:.35em;color:var(--gold);font-weight:700}
+.brand i{display:inline-block;width:14px;height:14px;border:1px solid var(--gold)}
+.brand i:first-child{background:#000}.brand i:last-child{background:#fff}
+h1{margin:10px 0 8px;font-size:clamp(26px,6vw,48px);line-height:1.15;font-weight:400;background:linear-gradient(180deg,var(--gold2),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.chip{font-size:12px;padding:5px 12px;border-radius:99px;border:1px solid var(--line);color:var(--muted);background:#111}
+.chip.on{color:#0a0a0b;background:var(--gold);border-color:var(--gold);font-weight:700}
+.chip.off{color:var(--danger);border-color:var(--danger)}
+.arena{display:grid;grid-template-rows:1fr auto 1fr;gap:0;position:relative}
+.side{position:relative;border:0;text-align:left;font:inherit;cursor:pointer;padding:22px 22px 24px;min-height:26vh;display:flex;flex-direction:column;justify-content:center;gap:6px;transition:transform .15s,box-shadow .2s,opacity .2s;overflow:hidden}
+.side .tag{font-size:12px;letter-spacing:.3em;font-weight:700;opacity:.8}
+.side .big{font-family:"Black Han Sans",sans-serif;font-size:clamp(64px,22vw,150px);line-height:.9;position:absolute;right:14px;top:6px;opacity:.12;pointer-events:none}
+.side .name{font-size:clamp(22px,5.5vw,34px);font-weight:700;line-height:1.2;max-width:80%}
+.side .desc{margin:0;font-size:clamp(14px,3.6vw,17px);opacity:.85;line-height:1.5;max-width:85%;white-space:pre-line}
+.side .mark{position:absolute;right:16px;bottom:14px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:700;opacity:0;transform:scale(.6);transition:.2s}
+.side.black{background:linear-gradient(135deg,#000,#17130a);color:var(--ink);border:1px solid #3a321a;border-radius:18px 18px 0 0}
+.side.black .mark{background:var(--gold);color:#000}
+.side.white{background:linear-gradient(135deg,#fbf9f3,#e9e4d6);color:#111;border:1px solid #fff;border-radius:0 0 18px 18px}
+.side.white .mark{background:#111;color:#fff}
+.side.sel{transform:scale(1.015);z-index:2}
+.side.black.sel{box-shadow:0 0 0 2px var(--gold),0 10px 40px rgba(212,175,55,.35)}
+.side.white.sel{box-shadow:0 0 0 2px var(--gold),0 10px 40px rgba(255,255,255,.28)}
+.side.sel .mark{opacity:1;transform:none}
+.side.dim{opacity:.4}
+.side:disabled{cursor:default}
+.vs{display:grid;place-items:center;height:0;z-index:3}
+.vs span{width:56px;height:56px;border-radius:50%;background:var(--bg);border:2px solid var(--gold);color:var(--gold);display:grid;place-items:center;font-family:"Black Han Sans",sans-serif;font-size:20px;box-shadow:0 0 24px rgba(212,175,55,.4)}
+.votebar{position:sticky;bottom:0;padding:14px 0 14px;margin-top:14px;background:linear-gradient(0deg,var(--bg) 70%,transparent);z-index:5}
+.cta{width:100%;min-height:64px;border:0;border-radius:14px;font:inherit;font-size:20px;font-weight:700;cursor:pointer;color:#0a0a0b;background:linear-gradient(180deg,var(--gold2),var(--gold));box-shadow:0 8px 28px rgba(212,175,55,.3);transition:.15s}
+.cta:active{transform:scale(.98)}
+.cta:disabled{background:#2a2a2d;color:var(--muted);box-shadow:none;cursor:not-allowed}
+.note{text-align:center;color:var(--muted);font-size:13px;margin:10px 0 0;min-height:1.4em}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin:16px 0}
+.panel h2{margin:0 0 14px;font-size:14px;letter-spacing:.2em;color:var(--gold);font-weight:700}
+.duel{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:12px}
+.num{display:flex;flex-direction:column;gap:2px}.num.w{text-align:right;align-items:flex-end}
+.num small{font-size:13px;letter-spacing:.2em;color:var(--muted);font-weight:700}
+.num strong{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:clamp(40px,10vw,84px);line-height:1}
+.num em{font-style:normal;color:var(--gold2);font-size:clamp(16px,3.5vw,28px);font-weight:700}
+.bar{display:flex;height:34px;border-radius:99px;overflow:hidden;border:1px solid var(--gold);background:#111}
+.bar i{display:block;flex:1 1 50%;transition:flex-basis .8s cubic-bezier(.2,.8,.2,1),filter .3s;min-width:0}
+.bar .fb{background:#000;box-shadow:inset -6px 0 12px rgba(212,175,55,.35)}
+.bar .fw{background:#f7f4ec}
+.veiled .bar i{filter:saturate(0) brightness(.55)}
+.lead{text-align:center;margin-top:14px;color:var(--gold2);font-weight:700;min-height:1.4em}
+.total{text-align:center;color:var(--muted);font-size:13px;margin-top:6px}
+.grid2{display:grid;gap:12px}
+label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px}
+input,textarea{width:100%;background:#0d0d0e;border:1px solid var(--line);border-radius:10px;color:var(--ink);font:inherit;font-size:16px;padding:12px}
+input:focus,textarea:focus{outline:2px solid var(--gold);outline-offset:1px}
+textarea{resize:vertical;min-height:64px}
+.btn{min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:#1d1d20;color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.btn.gold{background:var(--gold);color:#0a0a0b;border-color:var(--gold)}
+.btn.warn{color:var(--danger);border-color:var(--danger)}
+.btn[aria-pressed=true]{background:var(--gold);color:#0a0a0b;border-color:var(--gold)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 150px}
+.qrbox{background:#fff;padding:12px;border-radius:12px;display:inline-block;line-height:0}
+.qrbox img,.qrbox canvas{max-width:100%;height:auto}
+.hint{font-size:12px;color:var(--muted);line-height:1.6;margin:8px 0 0}
+.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#222;border:1px solid var(--gold);color:var(--ink);padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;max-width:90%;text-align:center}
+[hidden]{display:none!important}
+/* projector screen */
+#screen .wrap{padding-top:24px}
+.sgrid{display:grid;gap:20px;align-items:center}
+.qrbig{text-align:center}
+.qrbig .url{margin-top:12px;color:var(--gold2);font-size:clamp(13px,2.2vw,20px);word-break:break-all}
+.qrbig p{color:var(--muted);margin:10px 0 0}
+@media(min-width:720px){
+ .arena{grid-template-rows:none;grid-template-columns:1fr auto 1fr}
+ .side{min-height:340px;padding:32px}
+ .side.black{border-radius:22px 0 0 22px}.side.white{border-radius:0 22px 22px 0}
+ .vs{height:auto}.vs span{margin:0 -28px;width:68px;height:68px;font-size:24px}
+ .side .name,.side .desc{max-width:70%}
+ .grid2.c2{grid-template-columns:1fr 1fr}
+ .sgrid{grid-template-columns:auto 1fr;gap:48px}
+ .votebar{max-width:560px;margin-left:auto;margin-right:auto}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.denied{text-align:center;padding:40px 10px;color:var(--muted);line-height:1.8}
+.denied b{display:block;color:var(--gold2);font-size:20px;margin-bottom:6px}
+.alert{background:#2a1214;border:1px solid var(--danger);color:#ffb4b6;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.6;margin:12px 0 0}
+.links input[readonly]{color:var(--gold2)}
+.alert{background:#2a1214;border:1px solid var(--danger);color:#ffb4b6;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.6;margin:12px 0 0}
+.alert.info{background:#1f1b0d;border-color:var(--gold);color:var(--gold2)}
+.tlink{background:none;border:0;color:#5d5a52;font:inherit;font-size:12px;cursor:pointer;padding:10px;text-decoration:underline}
+.alert{background:#1f1b0d;border:1px solid var(--gold);color:var(--gold2);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.6;margin:12px 0 0}
+.tlink{background:none;border:0;color:#5d5a52;font:inherit;font-size:12px;cursor:pointer;padding:10px;text-decoration:underline}
+.wait{text-align:center;padding:26px 8px}
+.wait .big{font-family:"Black Han Sans",sans-serif;font-size:clamp(30px,8vw,56px);color:var(--gold2)}
+.wait p{color:var(--muted);margin:8px 0 0}
+.side .desc:empty{display:none}
+.announce{min-height:72px;font-size:22px}
+</style>
+</head>
+<body>
+<!--
+ ===== 설치 방법 (약 5분) =====
+ 1) https://console.firebase.google.com 에서 프로젝트 생성 → Realtime Database 만들기
+ 2) 규칙(Rules)에 붙여넣기:
+    {"rules":{"config":{".read":true,".write":true},"votes":{".read":true,"$id":{".write":true}}}}
+ 3) 프로젝트 설정 > 웹 앱 추가 → firebaseConfig 값을 아래 FIREBASE_CONFIG 에 붙여넣기
+ 4) TEACHER_PIN, 제목, 진영 이름/설명을 원하는 대로 수정
+ 5) Netlify Drop / GitHub Pages 등에 올리고, 나온 주소를 링크나 QR로 학생에게 공유
+-->
+<div class="wrap">
+ <header>
+  <div class="brand"><i></i>COOKING SURVIVAL VOTE<i></i></div>
+  <h1 class="display" id="round"></h1>
+  <div class="chips"><span class="chip" id="chipLive">연결 중…</span></div>
+ </header>
+ <div class="alert" id="demoBar" hidden>Firebase가 설정되지 않아 데모 모드예요. 이 기기에서만 집계돼요.</div>
+
+ <div id="voteView">
+  <section class="arena" aria-label="투표 선택" style="margin-top:14px">
+   <button class="side black" data-s="black" type="button" aria-pressed="false">
+    <span class="big">흑</span><span class="tag">BLACK · 흑</span>
+    <span class="name" id="bName"></span><p class="desc" id="bDesc"></p><span class="mark">✓</span>
+   </button>
+   <div class="vs"><span>VS</span></div>
+   <button class="side white" data-s="white" type="button" aria-pressed="false">
+    <span class="big">백</span><span class="tag">WHITE · 백</span>
+    <span class="name" id="wName"></span><p class="desc" id="wDesc"></p><span class="mark">✓</span>
+   </button>
+  </section>
+  <div class="votebar">
+   <button class="cta" id="voteBtn" type="button" disabled>진영을 선택하세요</button>
+   <p class="note" id="note"></p>
+  </div>
+ </div>
+
+ <section class="panel" id="waitPanel">
+  <div class="wait"><div class="big">결과 발표 대기 중</div><p id="count">참여 0명</p></div>
+ </section>
+
+ <section class="panel" id="resPanel" hidden>
+  <h2>RESULT · 최종 결과</h2>
+  <div class="gw">
+   <div class="duel">
+    <div class="num b"><small>흑 BLACK</small><strong id="bc">0</strong><em id="bp">0%</em></div>
+    <div class="num w"><small>백 WHITE</small><strong id="wc">0</strong><em id="wp">0%</em></div>
+   </div>
+   <div class="bar"><i class="fb" id="fb"></i><i class="fw" id="fw"></i></div>
+   <div class="lead announce" id="lead"></div>
+   <div class="total" id="total"></div>
+  </div>
+ </section>
+
+ <div style="text-align:center"><button class="tlink" id="tOpenBtn" type="button">교사용</button></div>
+
+ <section class="panel" id="teacher" hidden>
+  <h2>TEACHER</h2>
+  <div class="grid2">
+   <button class="cta" id="reveal" type="button">🎬 결과 발표</button>
+   <button class="btn warn" id="reset" type="button">새 투표 시작 (초기화)</button>
+   <p class="hint">학생 접속 주소: <b id="tUrl" style="word-break:break-all"></b><br>아래 QR을 화면에 띄우거나 위 링크를 공유하세요.</p>
+   <div class="qrbox" id="qr" style="justify-self:start"></div>
+  </div>
+ </section>
+ <p class="note" style="padding:6px 0 24px">흑백 요리 대결 · 수업용 실시간 투표</p>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+(function(){
+"use strict";
+/* ===== 여기를 수정하세요 ===== */
+var FIREBASE_CONFIG={
+ apiKey:"AIzaSyDaInlScDPICbMmML82j4z_f8pxERh8TE0",
+ authDomain:"project1-ae69b.firebaseapp.com",
+ databaseURL:"https://project1-ae69b-default-rtdb.asia-southeast1.firebasedatabase.app",
+ projectId:"project1-ae69b",
+ storageBucket:"project1-ae69b.firebasestorage.app",
+ messagingSenderId:"120824018995",
+ appId:"1:120824018995:web:de93bfba5f77696c4a8b46"
+};
+var TEACHER_PIN="1234";
+var ROUND_TITLE="1라운드: 흑백 요리 대결";
+var BLACK={name:"흑수저 팀",desc:""};
+var WHITE={name:"백수저 팀",desc:""};
+/* ============================ */
+var $=function(s){return document.querySelector(s)};
+function ls(k,v){try{if(v===undefined){var r=localStorage.getItem(k);return r?JSON.parse(r):null}localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+var cfg={reveal:false,epoch:1},votes=[],picked=null,ready=false,busy=false,isTeacher=false,rdb=null,live=false;
+var dev=ls("bw_dev");if(!dev){dev="d"+Math.random().toString(36).slice(2,10)+Date.now().toString(36);ls("bw_dev",dev)}
+var toastT;function toast(m){var t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){t.hidden=true},3000)}
+function cur(){return votes.filter(function(v){return v.epoch===cfg.epoch})}
+function mine(){return cur().filter(function(v){return v.uid===dev})[0]||null}
+function norm(c){c=c||{};return{reveal:!!c.reveal,epoch:c.epoch||1}}
+
+$("#round").textContent=ROUND_TITLE;
+$("#bName").textContent=BLACK.name;$("#bDesc").textContent=BLACK.desc;
+$("#wName").textContent=WHITE.name;$("#wDesc").textContent=WHITE.desc;
+
+function render(){
+ var cl=$("#chipLive");cl.textContent=!ready?"연결 중…":(live?"● LIVE 실시간":"데모 모드");cl.className="chip"+(live?" on":"");
+ $("#demoBar").hidden=!ready||live;
+ var m=mine(),all=cur(),b=all.filter(function(v){return v.side==="black"}).length,w=all.length-b,t=all.length;
+ /* 투표 영역 */
+ document.querySelectorAll(".side").forEach(function(el){var s=el.dataset.s,sel=m?m.side===s:picked===s;
+  el.classList.toggle("sel",sel);el.classList.toggle("dim",(m||picked)&&!sel);el.setAttribute("aria-pressed",sel);el.disabled=!!m||cfg.reveal});
+ var btn=$("#voteBtn"),note=$("#note");
+ if(m){btn.disabled=true;btn.textContent="✓ 투표 완료 ("+(m.side==="black"?"흑":"백")+")";note.textContent="결과 발표를 기다려 주세요!"}
+ else if(cfg.reveal){btn.disabled=true;btn.textContent="투표가 끝났어요";note.textContent=""}
+ else if(!ready){btn.disabled=true;btn.textContent="연결 중…";note.textContent=""}
+ else if(!picked){btn.disabled=true;btn.textContent="진영을 선택하세요";note.textContent="카드를 눌러 흑 또는 백을 고르세요 (1인 1표)"}
+ else{btn.disabled=busy;btn.textContent=(picked==="black"?"흑":"백")+"에 투표하기";note.textContent="한 번 투표하면 바꿀 수 없어요"}
+ /* 결과 영역 */
+ $("#waitPanel").hidden=cfg.reveal;$("#resPanel").hidden=!cfg.reveal;
+ $("#count").textContent="참여 "+t+"명";
+ var bp=t?Math.round(b/t*100):0,wp=t?100-bp:0;
+ $("#bc").textContent=b;$("#wc").textContent=w;$("#bp").textContent=bp+"%";$("#wp").textContent=wp+"%";
+ $("#fb").style.flexBasis=(t?b/t*100:50)+"%";$("#fw").style.flexBasis=(t?w/t*100:50)+"%";
+ $("#lead").textContent=!t?"투표가 없었어요":(b===w?"⚖️ 동점!":(b>w?"👑 흑 진영 승리!":"👑 백 진영 승리!"));
+ $("#total").textContent="총 "+t+"명 참여";
+ /* 교사 */
+ $("#teacher").hidden=!isTeacher;$("#tOpenBtn").hidden=isTeacher;
+ $("#reveal").textContent=cfg.reveal?"🙈 결과 숨기기":"🎬 결과 발표";
+ $("#tUrl").textContent=location.href.split("#")[0];
+ drawQR();
+}
+var qrDone=false;
+function drawQR(){
+ if(qrDone||!isTeacher||typeof QRCode==="undefined")return;qrDone=true;
+ try{new QRCode($("#qr"),{text:location.href.split("#")[0],width:200,height:200,colorDark:"#000000",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.M})}catch(e){}
+}
+function saveCfg(p){
+ cfg=Object.assign({},cfg,p);render();
+ if(live)rdb.ref("config").set(cfg).catch(function(){toast("저장 실패: Firebase 규칙을 확인하세요")});else ls("bw_cfg",cfg);
+}
+function castVote(){
+ if(!picked||cfg.reveal||mine()||busy)return;
+ var v={uid:dev,side:picked,epoch:cfg.epoch};busy=true;render();
+ if(live){rdb.ref("votes/"+dev).set(v).then(function(){busy=false;render()}).catch(function(){busy=false;toast("투표 실패: 잠시 후 다시 시도해 주세요");render()})}
+ else{votes=votes.filter(function(x){return x.uid!==dev}).concat(v);ls("bw_votes",votes);busy=false;render()}
+}
+document.querySelectorAll(".side").forEach(function(el){el.addEventListener("click",function(){if(mine()||cfg.reveal||!ready)return;picked=el.dataset.s;render()})});
+$("#voteBtn").addEventListener("click",castVote);
+$("#tOpenBtn").addEventListener("click",function(){var p=prompt("교사용 PIN을 입력하세요");if(p===null)return;if(p===TEACHER_PIN){isTeacher=true;render()}else toast("PIN이 맞지 않아요")});
+$("#reveal").addEventListener("click",function(){saveCfg({reveal:!cfg.reveal})});
+var rT,rArmed=false;$("#reset").addEventListener("click",function(){
+ var b=$("#reset");
+ if(!rArmed){rArmed=true;b.textContent="정말 초기화? 한 번 더 누르세요";rT=setTimeout(function(){rArmed=false;b.textContent="새 투표 시작 (초기화)"},3500);return}
+ clearTimeout(rT);rArmed=false;b.textContent="새 투표 시작 (초기화)";picked=null;
+ if(!live){votes=[];ls("bw_votes",votes)}
+ saveCfg({epoch:cfg.epoch+1,reveal:false});toast("새 투표를 시작했어요");
+});
+
+function init(){
+ if(FIREBASE_CONFIG.databaseURL&&typeof firebase!=="undefined"){
+  try{
+   firebase.initializeApp(FIREBASE_CONFIG);rdb=firebase.database();live=true;
+   rdb.ref("config").on("value",function(s){cfg=norm(s.val());if(cfg.reveal===false)picked=picked;ready=true;render()},function(){toast("설정 읽기 실패: 규칙을 확인하세요")});
+   rdb.ref("votes").on("value",function(s){var o=s.val()||{};votes=Object.keys(o).map(function(k){return o[k]});render()});
+   return;
+  }catch(e){live=false}
+ }
+ cfg=norm(ls("bw_cfg"));votes=ls("bw_votes")||[];ready=true;
+ addEventListener("storage",function(){cfg=norm(ls("bw_cfg"));votes=ls("bw_votes")||[];render()});
+ render();
+}
+render();init();
+})();
+</script>
+</body>
+</html>
